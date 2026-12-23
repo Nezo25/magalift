@@ -3,12 +3,8 @@ target/
 .idea/
 *.iml
 
-# Frontend / Next.js / Node
-node_modules/
-.next/
-out/
-*.tsbuildinfo
-frontend/.env.local
+# Frontend (repositório Git separado)
+frontend/
 
 # Ambiente & Segredos
 .env

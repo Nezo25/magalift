@@ -58,22 +58,6 @@ services:
       - magalift_net
       - forja_proxy
 
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-      args:
-        NEXT_PUBLIC_API_URL: ""
-        NEXT_PUBLIC_WS_URL: "/ws"
-    container_name: magalift-frontend
-    restart: unless-stopped
-    mem_limit: 256m
-    depends_on:
-      backend:
-        condition: service_healthy
-    networks:
-      - forja_proxy
-
 volumes:
   magalift_mysql_data:
 
