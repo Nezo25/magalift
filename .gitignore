@@ -1,0 +1,21 @@
+# Backend / Java / Maven
+target/
+.idea/
+*.iml
+
+# Frontend / Next.js / Node
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+frontend/.env.local
+
+# Ambiente & Segredos
+.env
+.env.local
+.env.*.local
+
+# Sistema & Editor
+.vscode/
+.DS_Store
+*.log

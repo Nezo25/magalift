@@ -1,0 +1,27 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: magalift-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: magalift
+      MYSQL_USER: magalift
+      MYSQL_PASSWORD: magalift123
+      MYSQL_ROOT_PASSWORD: rootpassword
+      TZ: UTC
+    ports:
+      - "3306:3306"
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+00:00
+    volumes:
+      - magalift_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "magalift", "-pmagalift123"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  magalift_mysql_data:

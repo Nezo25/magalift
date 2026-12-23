@@ -1,0 +1,39 @@
+# ============================================================================
+# Bloco para adicionar ao final de /opt/forja-backend/Caddyfile na VPS Hostinger
+# Substitua magalift.seudominio.com.br pelo seu domínio real e recarregue o Caddy:
+#   docker exec forja_caddy caddy reload --config /etc/caddy/Caddyfile
+# ============================================================================
+
+magalift.seudominio.com.br {
+    encode gzip zstd
+
+    # API REST Spring Boot
+    handle /api/* {
+        reverse_proxy magalift-backend:8080
+    }
+
+    # WebSocket STOMP (SockJS + nativo)
+    handle /ws* {
+        reverse_proxy magalift-backend:8080 {
+            flush_interval -1
+        }
+    }
+
+    handle /ws-native* {
+        reverse_proxy magalift-backend:8080 {
+            flush_interval -1
+        }
+    }
+
+    # Frontend Next.js
+    handle {
+        reverse_proxy magalift-frontend:3000
+    }
+
+    header {
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+}
