@@ -10,6 +10,7 @@ public record StatusGeralOperadoresResponse(
         String motivoBloqueio,
         long operadoresOnline,
         long operadoresEmBanheiro,
+        long operadoresEmAlmoco,
         long operadoresOffline,
         List<OperadorStatusResponse> operadores
 ) {

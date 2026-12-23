@@ -32,6 +32,10 @@ public class OperadorStatusService {
 
     private static final String MSG_OPERADOR_BANHEIRO =
             "Operador em pausa (BANHEIRO). Aguarde o retorno para solicitar caixas.";
+    private static final String MSG_OPERADOR_ALMOCO =
+            "Operador em pausa de ALMOÇO. Aguarde o retorno para solicitar caixas.";
+    private static final String MSG_OPERADORES_EM_PAUSA =
+            "Operadores em pausa (BANHEIRO / ALMOÇO). Aguarde o retorno para solicitar caixas.";
     private static final String MSG_OPERADOR_OFFLINE =
             "Nenhum operador de empilhadeira disponível (OFFLINE). Aguarde o início do turno para solicitar caixas.";
 
@@ -61,11 +65,12 @@ public class OperadorStatusService {
 
         long online = sessoes.stream().filter(s -> s.getStatusAtual() == StatusOperador.ONLINE).count();
         long banheiro = sessoes.stream().filter(s -> s.getStatusAtual() == StatusOperador.BANHEIRO).count();
+        long almoco = sessoes.stream().filter(s -> s.getStatusAtual() == StatusOperador.ALMOCO).count();
         long offline = sessoes.stream().filter(s -> s.getStatusAtual() == StatusOperador.OFFLINE).count();
 
         boolean disponivel = online > 0;
-        StatusOperador statusAtual = resolverStatusPredominante(online, banheiro);
-        String motivoBloqueio = resolverMotivoBloqueio(online, banheiro);
+        StatusOperador statusAtual = resolverStatusPredominante(online, banheiro, almoco);
+        String motivoBloqueio = resolverMotivoBloqueio(online, banheiro, almoco);
 
         List<OperadorStatusResponse> operadores = sessoes.stream()
                 .map(OperadorStatusResponse::from)
@@ -77,6 +82,7 @@ public class OperadorStatusService {
                 motivoBloqueio,
                 online,
                 banheiro,
+                almoco,
                 offline,
                 operadores
         );
@@ -110,8 +116,9 @@ public class OperadorStatusService {
 
         long operadoresOnline = operadorSessaoRepository.countAtivosByStatusAtual(StatusOperador.ONLINE);
         long operadoresBanheiro = operadorSessaoRepository.countAtivosByStatusAtual(StatusOperador.BANHEIRO);
+        long operadoresAlmoco = operadorSessaoRepository.countAtivosByStatusAtual(StatusOperador.ALMOCO);
         boolean disponivel = operadoresOnline > 0;
-        String motivoBloqueio = resolverMotivoBloqueio(operadoresOnline, operadoresBanheiro);
+        String motivoBloqueio = resolverMotivoBloqueio(operadoresOnline, operadoresBanheiro, operadoresAlmoco);
 
         OperadorStatusEvent evento = new OperadorStatusEvent(
                 operador.getMatricula(),
@@ -137,10 +144,8 @@ public class OperadorStatusService {
         }
 
         long emBanheiro = operadorSessaoRepository.countAtivosByStatusAtual(StatusOperador.BANHEIRO);
-        if (emBanheiro > 0) {
-            throw new OperadorIndisponivelException(MSG_OPERADOR_BANHEIRO);
-        }
-        throw new OperadorIndisponivelException(MSG_OPERADOR_OFFLINE);
+        long emAlmoco = operadorSessaoRepository.countAtivosByStatusAtual(StatusOperador.ALMOCO);
+        throw new OperadorIndisponivelException(resolverMotivoBloqueio(0, emBanheiro, emAlmoco));
     }
 
     @Transactional(readOnly = true)
@@ -163,14 +168,17 @@ public class OperadorStatusService {
         if (!statusAnterior.podeTransicionarPara(novoStatus)) {
             throw new ConflictException(
                     "Transição de status inválida de " + statusAnterior + " para " + novoStatus
-                            + ". O operador deve ficar ONLINE antes de entrar em pausa (BANHEIRO)."
+                            + ". O operador deve ficar ONLINE antes de entrar em pausa."
             );
         }
     }
 
-    private StatusOperador resolverStatusPredominante(long online, long banheiro) {
+    private StatusOperador resolverStatusPredominante(long online, long banheiro, long almoco) {
         if (online > 0) {
             return StatusOperador.ONLINE;
+        }
+        if (almoco > 0) {
+            return StatusOperador.ALMOCO;
         }
         if (banheiro > 0) {
             return StatusOperador.BANHEIRO;
@@ -178,11 +186,20 @@ public class OperadorStatusService {
         return StatusOperador.OFFLINE;
     }
 
-    private String resolverMotivoBloqueio(long online, long banheiro) {
+    private String resolverMotivoBloqueio(long online, long banheiro, long almoco) {
         if (online > 0) {
             return null;
         }
-        return banheiro > 0 ? MSG_OPERADOR_BANHEIRO : MSG_OPERADOR_OFFLINE;
+        if (banheiro > 0 && almoco > 0) {
+            return MSG_OPERADORES_EM_PAUSA;
+        }
+        if (almoco > 0) {
+            return MSG_OPERADOR_ALMOCO;
+        }
+        if (banheiro > 0) {
+            return MSG_OPERADOR_BANHEIRO;
+        }
+        return MSG_OPERADOR_OFFLINE;
     }
 
     private void publicarAposCommit(String destino, Object payload) {

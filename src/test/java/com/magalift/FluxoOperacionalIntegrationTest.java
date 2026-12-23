@@ -159,7 +159,32 @@ class FluxoOperacionalIntegrationTest {
                 .andExpect(jsonPath("$.code").value("OPERADOR_INDISPONIVEL"))
                 .andExpect(jsonPath("$.detail").value("Operador em pausa (BANHEIRO). Aguarde o retorno para solicitar caixas."));
 
-        // 5. Operador retorna para ONLINE
+        // 5. Operador entra em pausa de ALMOÇO -> bloqueia pedidos com mensagem de almoço (409)
+        capturedBrokerMessages.clear();
+        mockMvc.perform(patch("/api/operadores/me/status")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(tokenOperador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"status": "ALMOCO"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.statusAtual").value("ALMOCO"));
+
+        OperadorStatusEvent eventoAlmoco = extrairUltimoEvento(WebSocketConfig.TOPIC_OPERADOR_STATUS, OperadorStatusEvent.class);
+        assertThat(eventoAlmoco.sistemaDisponivelParaPedidos()).isFalse();
+        assertThat(eventoAlmoco.statusNovo()).isEqualTo(StatusOperador.ALMOCO);
+
+        mockMvc.perform(post("/api/solicitacoes")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(tokenMov1))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"andar": "ANDAR_2"}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("OPERADOR_INDISPONIVEL"))
+                .andExpect(jsonPath("$.detail").value("Operador em pausa de ALMOÇO. Aguarde o retorno para solicitar caixas."));
+
+        // 5b. Operador retorna para ONLINE
         mockMvc.perform(patch("/api/operadores/me/status")
                         .header(HttpHeaders.AUTHORIZATION, bearer(tokenOperador))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -169,9 +194,9 @@ class FluxoOperacionalIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.statusAtual").value("ONLINE"));
 
-        // Verifica trilha imutável de auditoria (3 transições registradas)
+        // Verifica trilha imutável de auditoria (4 transições registradas)
         List<OperadorStatusLog> logs = operadorStatusLogRepository.findByMatriculaOrderByTimestampDesc("OP001");
-        assertThat(logs).hasSize(3);
+        assertThat(logs).hasSize(4);
 
         // 6. MOV001 cria solicitação no ANDAR_2 (201 Created)
         capturedBrokerMessages.clear();
